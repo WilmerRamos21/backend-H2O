@@ -21,7 +21,7 @@ const sendMail = async (to, subject, html) =>{
         console.log("✅ Email enviado: ", info.messageId);
     } catch (error) {
         console.error('❌ Error al enviar el email: ', error); 
-        
+        throw error;
     }
 }
 

@@ -1,74 +1,104 @@
 import Product from "../models/Products.js";
 import { subirImagenCloudinary } from "../helpers/uploadCloudinary.js";
+import { v2 as cloudinary } from 'cloudinary';
 
 // SPRINT 3 - Inventario y gestión de productos
 
 export const crearProducto = async (req, res) => {
     try {
-        let { name, price, category, stock, discount } = req.body;
+        let { name, price, category, stock, discount, brand, description } = req.body;
 
-        // 1. Validar campos obligatorios básicos
+        // 1. Validar campos obligatorios
         if (!name || price === undefined || price === "" || !category) {
-            return res.status(400).json({ msg: "❌ Nombre, precio y categoría son obligatorios" });
+            return res.status(400).json({
+                msg: "Nombre, precio y categoría son obligatorios"
+            });
         }
 
-        // 2. Convertir los campos numéricos (vienen como string desde el FormData del frontend)
+        // 2. Convertir campos numéricos
         price = Number(price);
         stock = stock !== undefined && stock !== "" ? Number(stock) : 0;
         discount = discount !== undefined && discount !== "" ? Number(discount) : 0;
 
-        // 3. Validar longitud del nombre (entre 3 y 100 caracteres)
+        // 3. Validar nombre
         const nombreTrim = name.trim();
+
         if (nombreTrim.length < 3 || nombreTrim.length > 100) {
             return res.status(400).json({
-                msg: "El nombre del producto debe tener entre 3 y 100 caracteres."
-            });
-        }
-        
-        // 4. Validar que el precio sea mayor a 0
-        if (isNaN(price) || price <= 0) {
-            return res.status(400).json({
-                msg: "El precio debe ser un número mayor a 0."
+                msg: "El nombre debe tener entre 3 y 100 caracteres."
             });
         }
 
-        // 5. Validar que el stock no sea negativo
+        // 4. Validar precio
+        if (isNaN(price) || price <= 0) {
+            return res.status(400).json({
+                msg: "El precio debe ser mayor a 0."
+            });
+        }
+
+        // 5. Validar stock
         if (isNaN(stock) || stock < 0) {
             return res.status(400).json({
                 msg: "El stock no puede ser negativo."
             });
         }
 
-        // 6. Validar que el descuento esté en un rango lógico (0% a 100%)
+        // 6. Validar descuento
         if (isNaN(discount) || discount < 0 || discount > 100) {
             return res.status(400).json({
-                msg: "El descuento debe ser un porcentaje entre 0 y 100."
+                msg: "El descuento debe estar entre 0 y 100."
             });
         }
 
-        // 7. Validar categoría contra un menú desplegable permitido (Ajusta las opciones según tu app)
-        const categoriasValidas = ["Herramientas Manuales", "Herrajes", "Herramientas Eléctricas", "Accesorios para herramientas eléctricas", "Plomería", "Jardinería", "Automotriz", "Seguridad Industrial y Personal", "Pintura", "Ferretería General", "Señalética"]; // Ejemplo
+        // 7. Validar categoría
+        const categoriasValidas = [
+            "Herramientas Manuales",
+            "Herrajes",
+            "Herramientas Eléctricas",
+            "Accesorios para herramientas eléctricas",
+            "Plomería",
+            "Jardinería",
+            "Automotriz",
+            "Seguridad Industrial y Personal",
+            "Pintura",
+            "Ferretería General",
+            "Señalética"
+        ];
+
         if (!categoriasValidas.includes(category)) {
             return res.status(400).json({
                 msg: "La categoría seleccionada no es válida."
             });
         }
 
-        // 8. Manejo de la imagen (Cloudinary)
-        let imageUrl = null;
+        // 8. Subir imagen a Cloudinary
+        let imageData = {
+            url: null,
+            public_id: null
+        };
+
         if (req.files?.image) {
-            const resultadoCloudinary = await subirImagenCloudinary(req.files.image.tempFilePath, "Productos")
-            imageUrl = resultadoCloudinary.secure_url // O la propiedad que retorne tu función de Cloudinary
+            const resultadoCloudinary = await subirImagenCloudinary(
+                req.files.image.tempFilePath,
+                "Productos"
+            );
+
+            imageData = {
+                url: resultadoCloudinary.secure_url,
+                public_id: resultadoCloudinary.public_id
+            };
         }
 
-        // 9. Crear y guardar el nuevo producto en la Base de Datos
+        // 9. Crear producto
         const nuevoProducto = new Product({
             name: nombreTrim,
+            brand,
+            description,
             price,
             category,
             stock,
             discount,
-            image: imageUrl
+            image: imageData
         });
 
         await nuevoProducto.save();
@@ -80,7 +110,10 @@ export const crearProducto = async (req, res) => {
 
     } catch (error) {
         console.error("Error en crearProducto:", error);
-        res.status(500).json({ msg: `❌ Error en el servidor: - ${error.message}` });
+
+        res.status(500).json({
+            msg: `Error en el servidor: ${error.message}`
+        });
     }
 };
 
@@ -201,12 +234,15 @@ export const actualizarProducto = async (req, res) => {
 
         // 4. Actualizar imagen si se proporciona una nueva
         if (req.files?.image) {
+
+            // Subir nueva imagen utilizando tu helper exacto
+            const imageData = await subirImagenCloudinary(req.files.image.tempFilePath, "Productos");
+
             // Eliminar imagen anterior de Cloudinary si existe y tiene public_id registrado
             if (producto.image?.public_id) {
                 await cloudinary.uploader.destroy(producto.image.public_id);
             }
-            // Subir nueva imagen utilizando tu helper exacto
-            const imageData = await subirImagenCloudinary(req.files.image.tempFilePath, "Productos");
+
             
             // Guardar tanto la url como el public_id (asegúrate de que tu modelo guarde un objeto o string según prefieras)
             producto.image = {

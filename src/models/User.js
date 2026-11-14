@@ -4,21 +4,30 @@ import bcrypt from 'bcryptjs';
 const userSchema = new Schema({
     name: {
         type: String,
-        required: false,
+        required: true,
         trim: true
     },
     lastname:{
         type: String,
-        required: false,
+        required: true,
         trim: true
     },
     addresses: [
         {
-            detail: { type: String, trim: true },
-            city: { type: String, trim: true },
-            isDefault: { type: Boolean, default: false },
-            alias: { type: String, trim: true }, // Ej: "Casa", "Oficina"
-            status : {type: Boolean, default: true}
+            mainStreet: { type: String, required: true, trim: true },      // Calle principal
+            houseNumber: { type: String, required: true, trim: true },     // Número de casa / edificio
+            crossStreet: { type: String, trim: true },                     // Calle transversal
+            sector: { type: String, required: true, trim: true },          // Sector / Barrio
+            reference: { type: String, trim: true },                       // Referencia cercana
+            city: { 
+                type: String, 
+                required: true, 
+                trim: true, 
+                default: 'Quito' // <--- Ciudad por defecto establecida automáticamente
+            },
+            alias: { type: String, trim: true, default: 'Principal' },     // Opcional, por defecto "Principal"
+            isDefault: { type: Boolean, default: false },                  // Define si es la dirección principal de envío
+            status: { type: Boolean, default: true }
         }
     ],
     phone:{
@@ -48,6 +57,10 @@ const userSchema = new Schema({
     confirmEmail:{
         type: Boolean,
         default: false
+    },
+    mustChangePassword: {
+    type: Boolean,
+    default: false
     },
     role:{
         type: String,

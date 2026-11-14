@@ -2,70 +2,212 @@ import PDFDocument from 'pdfkit';
 
 export const generarFacturaPDF = (order, user) => {
     return new Promise((resolve, reject) => {
-        const doc = new PDFDocument({ margin: 40, size: 'A4' });
+        const doc = new PDFDocument({
+            margin: 40,
+            size: 'A4'
+        });
+
         const buffers = [];
 
         doc.on('data', buffers.push.bind(buffers));
         doc.on('end', () => resolve(Buffer.concat(buffers)));
         doc.on('error', reject);
 
-        // --- EQUIVALENTE AL ENCABEZADO DEL FRONT ---
-        doc.fillColor('#005596') // Azul H2O
-           .fontSize(20)
-           .text("H2O - FACTURA DE VENTA", { align: "center" });
-        
-        doc.moveDown(1);
-        
-        // --- INFORMACIÓN DE ORDEN (Igual al doc.text del front) ---
-        doc.fillColor('#646464').fontSize(10); // Color 100 en jspdf es aprox este gris
-        doc.text(`ID Orden: ${order._id}`);
-        doc.text(`Fecha: ${new Date(order.createdAt).toLocaleString()}`);
-        
-        // Usamos el objeto 'user' que pasas por parámetro para asegurar el nombre
-        const nombreCliente = `${user?.name || 'Cliente'} ${user?.lastname || ''}`;
-        doc.text(`Cliente: ${nombreCliente}`);
-        doc.moveDown(2);
+        // ==========================================
+        // DATOS DEL CLIENTE
+        // ==========================================
 
-        // --- TABLA (Equivalente a autoTable con theme: 'grid') ---
-        const tableTop = 180;
-        const itemCodeX = 50;
-        const descriptionX = 60;
-        const quantityX = 300;
-        const priceX = 380;
-        const amountX = 480;
+        const nombreCliente = user?.name ||
+            user?.nombre ||
+            user?.email ||
+            'Cliente Registrado';
 
-        // Cabecera Azul (fillColor: [0, 85, 150])
-        doc.rect(50, tableTop, 500, 20).fill('#005596');
-        
-        doc.fillColor('#FFFFFF').font('Helvetica-Bold')
-           .text("Producto", descriptionX, tableTop + 6)
-           .text("Cant.", quantityX, tableTop + 6)
-           .text("Precio Unit.", priceX, tableTop + 6)
-           .text("Subtotal", amountX, tableTop + 6);
+        const apellidoCliente = user?.lastname ||
+            user?.apellido ||
+            '';
 
-        // Filas de productos
-        let currentY = tableTop + 20;
-        doc.font('Helvetica').fillColor('#000000');
+        const nombreCompleto = `${nombreCliente} ${apellidoCliente}`.trim();
 
-        (order.products || []).forEach(item => {
-            const nombreProd = item.product?.name || "Producto sin nombre";
-            const subtotal = (item.quantity * item.price).toFixed(2);
+        const numeroPedido = order.orderNumber ||
+            order._id.toString().slice(-6);
 
-            // Dibujar bordes de la celda (Para el look 'grid')
-            doc.rect(50, currentY, 500, 20).strokeColor('#EEEEEE').stroke();
+        const fecha = new Date(order.createdAt).toLocaleString('es-EC');
 
-            doc.text(nombreProd, descriptionX, currentY + 6, { width: 230, ellipsis: true })
-               .text(item.quantity.toString(), quantityX, currentY + 6)
-               .text(`$${item.price.toFixed(2)}`, priceX, currentY + 6)
-               .text(`$${subtotal}`, amountX, currentY + 6);
+        const direccion = order.shippingAddress;
 
-            currentY += 20;
+        // ==========================================
+        // ENCABEZADO DE LA FACTURA
+        // ==========================================
+
+        doc.fillColor('#005596')
+            .font('Helvetica-Bold')
+            .fontSize(22)
+            .text('FERRETERÍA H2O', 40, 40);
+
+        doc.fillColor('#646464')
+            .font('Helvetica')
+            .fontSize(10)
+            .text('Comprobante de Venta Electrónico', 40, 68);
+
+        // Información del pedido
+        doc.fontSize(10)
+            .text('N° de Pedido:', 390, 40, { continued: true })
+            .font('Helvetica-Bold')
+            .text(` ${numeroPedido}`);
+
+        doc.font('Helvetica')
+            .text(`Fecha: ${fecha}`, 390, 58, {
+                width: 165
+            });
+
+        // Línea divisoria
+        doc.moveTo(40, 90)
+            .lineTo(555, 90)
+            .strokeColor('#C8C8C8')
+            .stroke();
+
+        // ==========================================
+        // DATOS DEL CLIENTE Y ENVÍO
+        // ==========================================
+
+        doc.fillColor('#000000')
+            .font('Helvetica-Bold')
+            .fontSize(11)
+            .text('DATOS DEL CLIENTE Y ENVÍO', 40, 105);
+
+        doc.font('Helvetica')
+            .fontSize(10)
+            .fillColor('#333333');
+
+        let infoY = 125;
+
+        doc.text(`Cliente: ${nombreCompleto}`, 40, infoY);
+        infoY += 17;
+
+        doc.text(`Email: ${user?.email || 'No disponible'}`, 40, infoY);
+        infoY += 17;
+
+        doc.text(`Teléfono: ${direccion?.phone || 'No registrado'}`, 40, infoY);
+        infoY += 17;
+
+        // Dirección estructurada
+        const dirTexto = direccion
+            ? `${direccion.mainStreet || ''} #${direccion.houseNumber || ''}${direccion.crossStreet ? ` y ${direccion.crossStreet}` : ''}`
+            : 'No especificada';
+
+        doc.text(`Dirección: ${dirTexto}`, 40, infoY, {
+            width: 500
         });
 
-        // --- TOTALES (Igual al finalY del front) ---
-        doc.moveDown(2);
-        doc.fillColor('#000000').fontSize(14).font('Helvetica-Bold');
-        doc.text(`TOTAL PAGADO: $${order.total.toFixed(2)}`, 50, currentY + 20, { align: 'left' });
+        infoY += 17;
+
+        if (direccion) {
+            doc.text(
+                `Sector: ${direccion.sector || 'No especificado'} - ${direccion.city || 'No especificada'}`,
+                40,
+                infoY
+            );
+
+            infoY += 17;
+
+            if (direccion.reference) {
+                doc.text(`Referencia: ${direccion.reference}`, 40, infoY, {
+                    width: 500
+                });
+
+                infoY += 17;
+            }
+        }
+
+        // ==========================================
+        // TABLA DE PRODUCTOS
+        // ==========================================
+
+        const tableTop = infoY + 15;
+
+        const columns = {
+            producto: 50,
+            cantidad: 320,
+            precio: 390,
+            subtotal: 485
+        };
+
+        const rowHeight = 25;
+
+        // Encabezado azul
+        doc.rect(40, tableTop, 515, 25)
+            .fill('#005596');
+
+        doc.fillColor('#FFFFFF')
+            .font('Helvetica-Bold')
+            .fontSize(9);
+
+        doc.text('Producto', columns.producto, tableTop + 8);
+        doc.text('Cantidad', columns.cantidad, tableTop + 8);
+        doc.text('Precio Unit.', columns.precio, tableTop + 8);
+        doc.text('Subtotal', columns.subtotal, tableTop + 8);
+
+        // Filas de productos
+        let currentY = tableTop + 25;
+
+        (order.products || []).forEach(item => {
+
+            const nombreProducto =
+                item.product?.name ||
+                item.product?.nombre ||
+                'Producto sin nombre';
+
+            const cantidad = Number(item.quantity || 0);
+            const precio = Number(item.price || 0);
+
+            const subtotal = cantidad * precio;
+
+            // Fondo blanco y bordes
+            doc.rect(40, currentY, 515, rowHeight)
+                .strokeColor('#EEEEEE')
+                .stroke();
+
+            doc.fillColor('#333333')
+                .font('Helvetica')
+                .fontSize(9);
+
+            doc.text(nombreProducto, columns.producto, currentY + 8, {
+                width: 250,
+                ellipsis: true
+            });
+
+            doc.text(cantidad.toString(), columns.cantidad, currentY + 8);
+
+            doc.text(`$${precio.toFixed(2)}`, columns.precio, currentY + 8);
+
+            doc.text(`$${subtotal.toFixed(2)}`, columns.subtotal, currentY + 8);
+
+            currentY += rowHeight;
+        });
+
+        // ==========================================
+        // TOTAL DE LA FACTURA
+        // ==========================================
+
+        const totalY = currentY + 20;
+
+        doc.fillColor('#005596')
+            .font('Helvetica-Bold')
+            .fontSize(12);
+
+        doc.text(
+            `TOTAL PAGADO: $${Number(order.total || 0).toFixed(2)}`,
+            350,
+            totalY,
+            {
+                width: 205,
+                align: 'right'
+            }
+        );
+
+        // ==========================================
+        // FINALIZAR DOCUMENTO
+        // ==========================================
 
         doc.end();
     });

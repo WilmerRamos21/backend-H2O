@@ -18,43 +18,33 @@ const shipmentHistorySchema = new Schema({
         type: Schema.Types.ObjectId,
         ref: 'User',
     }
-}, { _id: false})
-
+}, { _id: false });
 
 const orderSchema = new Schema({
-
-    // Identificador de numero de pedido
-
     orderNumber: {
         type: String,
         unique: true,
         required: true,
     },
-
-    // Cliente que realizo la compra
     user: {
         type: Schema.Types.ObjectId,
         ref: 'User',
         required: true,
     },
-
-    // Productos adquiridos
     products: [{
         product: {
             type: Schema.Types.ObjectId,
             ref: 'Product'
         },
-        quantity:Number,
+        quantity: Number,
         price: Number
-    }
-    ],
+    }],
     total: Number,
     status:{
         type: String,
         enum: ["Pendiente", "Pagado"],
         default: 'Pendiente'
     },
-
     paymentId: String,
     shipment:{
         status: {
@@ -65,17 +55,20 @@ const orderSchema = new Schema({
                 "Envío completado"
             ]
         },
-        // Historial de cambios de estado de envío
         history: [shipmentHistorySchema]
     },
-
+    // --- NUEVA ESTRUCTURA DE DIRECCIÓN DE ENVÍO ---
     shippingAddress: {
-        address: {type: String, required: true},
-        city: {type: String, required: true},
-        phone: {type: String, required:true}
+        mainStreet: { type: String, required: true },
+        houseNumber: { type: String, required: true },
+        crossStreet: { type: String },
+        sector: { type: String, required: true },
+        reference: { type: String },
+        city: { type: String, required: true, default: 'Quito' },
+        phone: { type: String, required: true }
     }
 },{
-    timestamps:true
+    timestamps: true
 });
 
 export default model('Order', orderSchema);

@@ -7,9 +7,14 @@ import cartRoutes from './routers/cart_routes.js';
 import checkoutRoutes from './routers/checkout_routes.js';
 import ordersRoutes from './routers/order_routes.js'
 
-import cloudinary from 'cloudinary';
+import { v2 as cloudinary } from 'cloudinary';
 import fileUpload from 'express-fileupload';
 import path from 'path';
+
+
+
+// Cargar variables de entorno
+dotenv.config();
 
 // Configuracion de Cloudinary
 cloudinary.config({
@@ -20,7 +25,6 @@ cloudinary.config({
 
 // Inicializaciones
 const app = express(); 
-dotenv.config();
 
 // Middlewares
 app.use(express.json());
