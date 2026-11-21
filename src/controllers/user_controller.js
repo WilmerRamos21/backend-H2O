@@ -418,12 +418,12 @@ export const actualizarEmail = async (req, res) => {
 export const actualizarPassword = async (req, res) => {
     try {
 
-        let { passwordActual, passwordNuevo, confirmPassword } = req.body;
+        let { passwordActual, passwordNuevo, confirmPassword} = req.body;
 
         if (
             typeof passwordActual !== "string" || 
-            typeof passwordNuevo !== "string" || 
-            typeof confirmPassword !== "string" 
+            typeof passwordNuevo !== "string" ||
+            typeof confirmPassword !== "string"
         ){
             return res.status(400).json({
                 msg: "Todos los campos son obligatorios y deben ser texto válido"
@@ -445,7 +445,7 @@ export const actualizarPassword = async (req, res) => {
         if (!userBDD) return res.status(404).json({ msg: `No existe Usuario con ID: ${req.user._id}` });
 
         
-        const verificarPassword = await userBDD.matchPassword(req.body.passwordActual);
+        const verificarPassword = await userBDD.matchPassword(passwordActual);
         if (!verificarPassword) return res.status(401).json({ msg: 'Contraseña actual incorrecta' });
 
         // Validar la longitud y complejidad de la contraseña
@@ -454,7 +454,7 @@ export const actualizarPassword = async (req, res) => {
             return res.status(400).json({ msg: 'La contraseña debe tener al menos 8 caracteres, incluyendo al menos una letra mayúscula, un carácter especial y un número.' });
         }
         
-        userBDD.password = await userBDD.encryptPassword(req.body.passwordNuevo);
+        userBDD.password = await userBDD.encryptPassword(passwordNuevo);
         await userBDD.save();
         
         res.status(200).json({ msg: 'Contraseña actualizada correctamente' });
