@@ -7,81 +7,103 @@ import { generarPasswordTemporal } from "../helpers/generateRandomPassword.js";
 
 // SPRINT 1 - Autenticación y registro de usuarios
 
+
+const NAME_REGEX = /^[A-Za-zÁÉÍÓÚÜáéíóúüÑñ\s]+$/;
+const PHONE_REGEX = /^[0-9]{7,10}$/;
+
+const DOMINIOS_PERMITIDOS = new Set([
+    "gmail.com",
+    "outlook.com",
+    "hotmail.com",
+    "live.com",
+    "epn.edu.ec"
+]);
+
 export const registro = async (req, res) => {
     try {
-        let {name, lastname, email, password } = req.body;
+        let {name, lastname, email, password, phone } = req.body ?? {};
 
-        if (!name || !lastname || !email || !password) {
+        // 1. Verificar que todos los datos existan y sean cadenas de texto
+        if (
+            typeof email !== "string" || 
+            typeof name !== "string" || 
+            typeof lastname !== "string" ||
+            typeof password !== "string" || 
+            typeof phone !== "string"
+        ){
+            return res.status(400).json({
+                msg: "Todos los campos son obligatorios y deben ser texto válido."
+            })
+        }
+
+        // 2. Nornalizar y limpiar espacios
+        email = email.toLowerCase().trim();
+        name = name.trim().replace(/\s+/g, " ");
+        lastname = lastname.trim().replace(/\s+/g, " ");
+        phone = phone.trim();
+
+        if (!name || !lastname || !email || !password || !phone) {
             return res.status(400).json({
                 msg: 'Llenar todos los campos obligatorios'
             });
         }
 
-        // Normalizar nombre y apellido
-        name = name.trim()
-        lastname = lastname.trim()
-
-        // 1. Validar longitud del Nombre (ej: entre 2 y 50 caracteres)
-        if (name.length < 3 || name.length > 50) {
+        // 3. Validar longitud del Nombre (ej: entre 3 y 50 caracteres/ espacios)
+        if (name.length < 3 || name.length > 50 || !NAME_REGEX.test(name)) {
             return res.status(400).json({ 
-                msg: 'El nombre debe tener entre 3 y 50 caracteres' 
+                msg: 'El nombre debe tener entre 3 y 50 caracteres y contener solo letras' 
             });
         }
-        // 2. Validar longitud del Apellido (ej: entre 2 y 50 caracteres)
-        if (lastname.length < 3 || lastname.length > 50) {
+        // 4. Validar longitud del Apellido (ej: entre 2 y 50 caracteres)
+        if (lastname.length < 3 || lastname.length > 50 || !NAME_REGEX.test(lastname)) {
             return res.status(400).json({ 
-                msg: 'El apellido debe tener entre 3 y 50 caracteres' 
+                msg: 'El apellido debe tener entre 3 y 50 caracteres y contener solo letras' 
             });
         }
 
-        // Normalizar el correo electrónico
-        email = email.toLowerCase().trim();
+        if (!PHONE_REGEX.test(phone)) {
+            return res.status(400).json({ 
+                msg: "El número de contacto debe contener solo números y tener entre 7 y 10 dígitos" 
+            });
+        }
 
-        // 1. Validar sintaxis básica
+        // 5. Validar formato y dominio de correo 
         if (!validator.isEmail(email)) {
             return res.status(400).json({
                 msg: 'El formato del correo no es válido'
             });
         }
 
-        // 2. Validar dominios permitidos
-        const dominiosPermitidos = new Set([
-            "gmail.com",
-            "outlook.com",
-            "hotmail.com",
-            "live.com",
-            "epn.edu.ec"
-        ]);
-
         const dominio = email.split('@')[1];
-
-        if (!dominiosPermitidos.has(dominio)) {
+        if (!DOMINIOS_PERMITIDOS.has(dominio)){
             return res.status(400).json({
-                msg: 'Solo se permiten correos de Gmail, Outlook o EPN.'
-            });
+                msg: "Solo se permiten correos de Gmail, Outlook o EPN."
+            })
         }
-        // Validar la longitud y complejidad de la contraseña
+
+        // 6. Validar la longitud y complejidad de la contraseña
         const passwordRegex = /^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()-+])[A-Za-z\d!@#$%^&*()-+]{8,}$/;
         if (!passwordRegex.test(password)) {
             return res.status(400).json({ msg: 'La contraseña debe tener al menos 8 caracteres, incluyendo al menos una letra mayúscula, un carácter especial y un número.' });
         }
 
+        // 7. Validar que no se repitan correos ya registrados
         const verifyEmailBDD = await User.findOne({ email });
         if (verifyEmailBDD) return res.status(400).json({ msg: 'El correo ya está registrado' });
 
-        // Crear un nuevo usuario
-        const newUser = new User({ name, lastname, email, password });
+        // 8. Crear un nuevo usuario
+        const newUser = new User({ name, lastname, email, password, phone });
         
-        // Encriptar el password
+        // 9. Encriptar el password
         newUser.password = await newUser.encryptPassword(password);
         
-        // Generar un token
+        // 10. Generar un token
         const token = newUser.createToken();
         
-        // Guardar el usuario en la base de datos PRIMERO
+        // 11. Guardar el usuario en la base de datos PRIMERO
         await newUser.save();
         
-        // Enviar email con el token (con su respectivo manejo de errores)
+        // 12. Enviar email con el token (con su respectivo manejo de errores)
         try {
             await sendMailToRegister(email, token);
         } catch (mailError) {
@@ -116,6 +138,13 @@ export const confirmarEmail = async (req, res) => {
 export const recuperarPassword = async (req, res) => {
     try {
         let { email } = req.body;
+
+        if (typeof email !== "string"){
+            return res.status(400).json({
+                msg: "El correo es obligatorio y deben ser texto válido"
+            })
+        }
+
         if (!email) return res.status(400).json({ msg: 'El correo es obligatorio' });
         
         // Normalizar el correo electronico a minúsculas
@@ -126,13 +155,11 @@ export const recuperarPassword = async (req, res) => {
             return res.status(400).json({ msg: 'El formato del correo no es válido' });
         }
 
-        // 2. Validación lógica extra para evitar correos absurdos (como av@a.com o a@a.a)
-        const [username, domain] = email.split('@');
-        const domainParts = domain.split('.');
-        const domainName = domainParts[0];
-
-        if (username.length < 2 || domainName.length < 2) {
-            return res.status(400).json({ msg: 'Por favor, ingresa un correo electrónico real' });
+        const dominio = email.split("@")[1];
+        if (!DOMINIOS_PERMITIDOS.has(dominio)){
+            return res.status(400).json({
+                msg: "Solo se permiten correos de Gmail, Outlook o EPN"
+            })
         }
         
         const userBDD = await User.findOne({ email });
@@ -168,6 +195,12 @@ export const nuevoPassword = async (req, res) => {
     try {
         let { password, confirmPassword } = req.body;
         const { token } = req.params;
+
+        if (typeof password !== "string" || typeof confirmPassword !== "string"){
+            return res.status(400).json({
+                msg: "Todos los campos osn obligatorios y deben se cadenas de texto. "
+            })
+        }
         
         if (!password || !confirmPassword) return res.status(400).json({ msg: 'Llenar todos los campos obligatorios' });
 
@@ -196,6 +229,13 @@ export const nuevoPassword = async (req, res) => {
 export const login = async (req, res) => {
     try {
         let { email, password } = req.body;
+
+        if (typeof email !== "string" || typeof password !== "string"){
+            return res.status(400).json({
+                msg: "Todos los campos son obligatorios y deben ser texto válido."
+            })
+        }
+
         if (!email || !password) return res.status(400).json({ msg: 'Llenar todos los campos obligatorios' });
         
         email = email.toLowerCase().trim();
@@ -239,46 +279,52 @@ export const perfil = (req, res) => {
 
 export const actualizarPerfil = async (req, res) => {
     try {
-        let { name, lastname, phone } = req.body;
+        let { name, lastname, phone } = req.body ?? {};
 
+        if (
+            typeof name !== "string" || 
+            typeof lastname !== "string" || 
+            typeof phone !== "string" 
+        ){
+            return res.status(400).json({
+                msg:"Todos los campos son obligatorios y deben ser texto válido."
+            })
+        }
+
+        // Normalizar nombre - apellido - telefono
+        name = name.trim().replace(/\s+/g, " ")
+        lastname = lastname.trim().replace(/\s+/g, " ")
+        phone = phone.trim()
+        
         if (!name || !lastname || !phone) {
             return res.status(400).json({ msg: 'Llenar todos los campos obligatorios' });
         }
-        // Limpiar espacios en blanco
-        const trimmedName = name.trim();
-        const trimmedLastname = lastname.trim();
-        const trimmedPhone = phone.toString().trim();
 
-        // 1. Validar longitud del Nombre (ej: entre 2 y 50 caracteres)
-        if (trimmedName.length < 3 || trimmedName.length > 50) {
+        // 1. Validar longitud del Nombre (ej: entre 3 y 50 caracteres)
+        if (name.length < 3 || name.length > 50 || !NAME_REGEX.test(name)) {
             return res.status(400).json({ 
-                msg: 'El nombre debe tener entre 3 y 50 caracteres' 
+                msg: 'El nombre debe tener entre 3 y 50 caracteres y contener solo letras' 
             });
         }
-        // 2. Validar longitud del Apellido (ej: entre 2 y 50 caracteres)
-        if (trimmedLastname.length < 3 || trimmedLastname.length > 50) {
+        // 2. Validar longitud del Apellido (ej: entre 3 y 50 caracteres)
+        if (lastname.length < 3 || lastname.length > 50 || !NAME_REGEX.test(lastname)) {
             return res.status(400).json({ 
-                msg: 'El apellido debe tener entre 3 y 50 caracteres' 
+                msg: 'El apellido debe tener entre 3 y 50 caracteres y contener solo letras' 
             });
         }
-        // 3. Validar longitud del Teléfono (ej: entre 7 y 15 dígitos)
-        if (trimmedPhone.length < 7 || trimmedPhone.length > 15) {
+        // 3. Validar longitud del Teléfono (ej: entre 7 y 10 dígitos)
+        if (!PHONE_REGEX.test(phone)) {
             return res.status(400).json({ 
-                msg: 'El número de contacto debe tener entre 7 y 15 dígitos' 
+                msg: "El número de contacto debe contener solo números y tener entre 7 y 10 dígitos" 
             });
-        }
-        // Opcional: Asegurar que el teléfono contenga únicamente números
-        const phoneRegex = /^[0-9]+$/;
-        if (!phoneRegex.test(trimmedPhone)) {
-            return res.status(400).json({ msg: 'El número de contacto solo debe contener dígitos numéricos'})
         }
 
         const userBDD = await User.findById(req.user._id);
         if (!userBDD) return res.status(404).json({ msg: 'Usuario no encontrado' });
 
-        userBDD.name = trimmedName;
-        userBDD.lastname = trimmedLastname;
-        userBDD.phone = trimmedPhone;
+        userBDD.name = name;
+        userBDD.lastname = lastname;
+        userBDD.phone = phone;
 
         await userBDD.save();
 
@@ -307,9 +353,17 @@ export const actualizarEmail = async (req, res) => {
         // 1. obtener los datos del body
         let {passwordActual, nuevoEmail} = req.body
 
-        if (!passwordActual || !nuevoEmail){
-            return res.send(400).json({msg: "Llenar todos los campos obligatorios"})
+
+        if (typeof passwordActual !== "string" || typeof nuevoEmail !== "string"){
+            return res.status(400).json({
+                msg: "Todos los campos son obligatorios y deben ser texto válido"
+            })
         }
+
+        if (!passwordActual || !nuevoEmail){
+            return res.send(400).json({msg: "Todos los campos son obligatorios"})
+        }
+
 
 
         const userBDD = await User.findById(req.user._id);
@@ -322,7 +376,7 @@ export const actualizarEmail = async (req, res) => {
         }
 
         // Normalizar el correo electrónico
-        email = nuevoEmail.toLowerCase().trim();
+        nuevoEmail = nuevoEmail.toLowerCase().trim();
 
         // 1. Validar sintaxis básica
         if (!validator.isEmail(nuevoEmail)) {
@@ -331,18 +385,9 @@ export const actualizarEmail = async (req, res) => {
             });
         }
 
-        // 2. Validar dominios permitidos
-        const dominiosPermitidos = new Set([
-            "gmail.com",
-            "outlook.com",
-            "hotmail.com",
-            "live.com",
-            "epn.edu.ec"
-        ]);
-
         const dominio = nuevoEmail.split('@')[1];
 
-        if (!dominiosPermitidos.has(dominio)) {
+        if (!DOMINIOS_PERMITIDOS.has(dominio)) {
             return res.status(400).json({
                 msg: 'Solo se permiten correos de Gmail, Outlook o EPN.'
             });
@@ -373,15 +418,25 @@ export const actualizarEmail = async (req, res) => {
 export const actualizarPassword = async (req, res) => {
     try {
 
-        let { passwordactual, passwordnuevo, confirmPassword } = req.body;
+        let { passwordActual, passwordNuevo, confirmPassword } = req.body;
+
+        if (
+            typeof passwordActual !== "string" || 
+            typeof passwordNuevo !== "string" || 
+            typeof confirmPassword !== "string" 
+        ){
+            return res.status(400).json({
+                msg: "Todos los campos son obligatorios y deben ser texto válido"
+            })
+        }
 
         // 1. Validar que los campos obligatorios existan
-        if (!passwordactual || !passwordnuevo) {
+        if (!passwordActual || !passwordNuevo || !confirmPassword) {
             return res.status(400).json({ msg: 'Llenar todos los campos obligatorios' });
         }
 
-        // Opcional pero recomendado: Doble validación en backend de que coincidan las nuevas
-        if (confirmPassword && passwordnuevo !== confirmPassword) {
+        // Doble validación en backend de que coincidan las nuevas contraseñas
+        if (confirmPassword && passwordNuevo !== confirmPassword) {
             return res.status(400).json({ msg: "Las nuevas contraseñas no coinciden" });
         }
 
@@ -390,16 +445,16 @@ export const actualizarPassword = async (req, res) => {
         if (!userBDD) return res.status(404).json({ msg: `No existe Usuario con ID: ${req.user._id}` });
 
         
-        const verificarPassword = await userBDD.matchPassword(req.body.passwordactual);
+        const verificarPassword = await userBDD.matchPassword(req.body.passwordActual);
         if (!verificarPassword) return res.status(401).json({ msg: 'Contraseña actual incorrecta' });
 
         // Validar la longitud y complejidad de la contraseña
         const passwordRegex = /^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()-+])[A-Za-z\d!@#$%^&*()-+]{8,}$/;
-        if (!passwordRegex.test(passwordnuevo)) {
+        if (!passwordRegex.test(passwordNuevo)) {
             return res.status(400).json({ msg: 'La contraseña debe tener al menos 8 caracteres, incluyendo al menos una letra mayúscula, un carácter especial y un número.' });
         }
         
-        userBDD.password = await userBDD.encryptPassword(req.body.passwordnuevo);
+        userBDD.password = await userBDD.encryptPassword(req.body.passwordNuevo);
         await userBDD.save();
         
         res.status(200).json({ msg: 'Contraseña actualizada correctamente' });
@@ -411,7 +466,7 @@ export const actualizarPassword = async (req, res) => {
 
 export const agregarDireccion = async (req, res) => {
     try {
-        const {mainStreet, houseNumber, crossStreet, sector, reference, city, alias, isDefault } = req.body;
+        const {mainStreet, houseNumber, crossStreet, sector, reference, city, alias, isDefault } = req.body ?? {};
 
         if (!mainStreet || !houseNumber || !sector){
             return res.status(400).json({msg:"Faltan campos obligatorios: calle principal, número de casa y sector son requeridos."})
@@ -432,6 +487,7 @@ export const agregarDireccion = async (req, res) => {
         // Si es la primera dirección registrada, se marca como predeterminada
         const shouldBeDefault = isDefault || user.addresses.length === 0
 
+        // Crear direccion
 
         user.addresses.push({ 
             mainStreet, 
@@ -441,11 +497,12 @@ export const agregarDireccion = async (req, res) => {
             reference, 
             city: city || 'Quito', 
             alias: alias || 'Principal',
-            isDefault: shouldBeDefault
+            isDefault: shouldBeDefault,
+            status: true
         });
         await user.save();
 
-        res.status(200).json({ 
+        res.status(201).json({ 
             msg:"Direccion agregada correctamente",
             addresses: user.addresses 
         });
@@ -554,66 +611,62 @@ export const obtenerUsuarioPorId = async (req, res) => {
 
 export const crearEmpleado = async (req, res) => {
     try {
-        let { email, name, lastname, phone } = req.body;
+        let { email, name, lastname, phone } = req.body ?? {};
 
-        // 1. Validación de campos obligatorios básicos
-        if (!email || !name || !lastname || !phone) {
-            return res.status(400).json({ msg: "Llenar todos los campos obligatorios" });
+        if (
+            typeof email !== "string" || 
+            typeof name !== "string" ||
+            typeof lastname !== "string" ||
+            typeof phone !== "string"
+        ){
+            return res.status(400).json({
+                msg: "Todos los campos son obligatorios y deben ser texto válido"
+            })
         }
 
-        // 2. Normalizar el correo electrónico y limpiar espacios
+        // 1. Normalizar el correo electrónico y limpiar espacios
         email = email.toLowerCase().trim();
         name = name.trim();
         lastname = lastname.trim();
         phone = phone.trim();
 
-        // 1. Validar longitud del Nombre (ej: entre 2 y 50 caracteres)
-        if (name.length < 3 || name.length > 50) {
+        // 2. Validación de campos obligatorios básicos
+        if (!email || !name || !lastname || !phone) {
+            return res.status(400).json({ msg: "Llenar todos los campos obligatorios" });
+        }
+
+        // 3. Validar longitud del Nombre (ej: entre 3 y 50 caracteres)
+        if (name.length < 3 || name.length > 50 || !NAME_REGEX.test(name)) {
             return res.status(400).json({ 
-                msg: 'El nombre debe tener entre 3 y 50 caracteres' 
+                msg: 'El nombre debe tener entre 3 y 50 caracteres y contener solo letras' 
             });
         }
-        // 2. Validar longitud del Apellido (ej: entre 2 y 50 caracteres)
-        if (lastname.length < 3 || lastname.length > 50) {
+        // 4. Validar longitud del Apellido (ej: entre 3 y 50 caracteres)
+        if (lastname.length < 3 || lastname.length > 50 || !NAME_REGEX.test(lastname)) {
             return res.status(400).json({ 
-                msg: 'El apellido debe tener entre 3 y 50 caracteres' 
+                msg: 'El apellido debe tener entre 3 y 50 caracteres y contener solo letras' 
             });
         }
 
-        // 1. Validar sintaxis básica
+        // 5. Validar sintaxis básica
         if (!validator.isEmail(email)) {
             return res.status(400).json({
                 msg: 'El formato del correo no es válido'
             });
         }
 
-        // 2. Validar dominios permitidos
-        const dominiosPermitidos = new Set([
-            "gmail.com",
-            "outlook.com",
-            "hotmail.com",
-            "live.com",
-            "epn.edu.ec"
-        ]);
-
         const dominio = email.split('@')[1];
 
-        if (!dominiosPermitidos.has(dominio)) {
+        if (!DOMINIOS_PERMITIDOS.has(dominio)) {
             return res.status(400).json({
                 msg: 'Solo se permiten correos de Gmail, Outlook o EPN.'
             });
         }
-        // 3. Validar longitud del Teléfono (ej: entre 7 y 15 dígitos)
-        if (phone.length < 7 || phone.length > 15) {
+        // 6. Validar longitud del Teléfono (ej: entre 7 y 10 dígitos)
+        if (!PHONE_REGEX.test(phone)) {
             return res.status(400).json({ 
-                msg: 'El número de contacto debe tener entre 7 y 15 dígitos' 
+                msg: 'El número de contacto debe contener solo números y tener entre 7 y 10 dígitos' 
             });
-        }
-
-        // 5. Validar formato del celular (ejemplo: solo números y entre 7 y 15 dígitos)
-        const phoneRegex = /^[0-9]{7,15}$/;
-        if (!phoneRegex.test(phone)) {
-            return res.status(400).json({ msg: 'El número de celular no es válido (debe contener solo números)' });
         }
 
         // 7. Verificar si el correo ya existe en la BDD
