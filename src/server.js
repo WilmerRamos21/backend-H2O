@@ -6,6 +6,7 @@ import productRoutes from './routers/product_routes.js';
 import cartRoutes from './routers/cart_routes.js';
 import checkoutRoutes from './routers/checkout_routes.js';
 import ordersRoutes from './routers/order_routes.js'
+import chatbotRoutes from './routers/chatbot_routes.js'
 
 import { v2 as cloudinary } from 'cloudinary';
 import fileUpload from 'express-fileupload';
@@ -57,6 +58,9 @@ app.use('/api', checkoutRoutes)
 
 // Ruta para las ordenes
 app.use('/api', ordersRoutes);
+
+// Rutas para el chatbot
+app.use('/api', chatbotRoutes);
 
 // 404
 app.use((req, res) => {

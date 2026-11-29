@@ -23,10 +23,22 @@ export const crearProducto = async (req, res) => {
         // 3. Validar nombre
         const nombreTrim = name.trim();
 
-        if (nombreTrim.length < 3 || nombreTrim.length > 100) {
+        if (nombreTrim.length < 3 || nombreTrim.length > 200) {
             return res.status(400).json({
-                msg: "El nombre debe tener entre 3 y 100 caracteres."
+                msg: "El nombre debe tener entre 3 y 200 caracteres."
             });
+        }
+
+        if (brand.length <=2 || brand.length > 50){
+            return res.status(400).json({
+                msg: "La marca del producto debe tener entre 2 y 50 caracteres."
+            })
+        }
+
+        if (description.length < 20 ){
+            return res.status(400).json({
+                msg: "La descripcion del producto debe tener un minimo de 20 caracteres."
+            })
         }
 
         // 4. Validar precio
@@ -186,17 +198,35 @@ export const actualizarProducto = async (req, res) => {
         }
 
         // 2. Extraer campos del cuerpo de la petición
-        let { name, price, category, stock, discount } = req.body;
+        let { name, brand, description, price, category, stock, discount } = req.body;
 
         // 3. Validar y actualizar campos si se proporcionan
         if (name !== undefined) {
             const nombreTrim = name.trim();
-            if (nombreTrim.length < 3 || nombreTrim.length > 100) {
+            if (nombreTrim.length < 3 || nombreTrim.length > 200) {
                 return res.status(400).json({
-                    msg: "El nombre del producto debe tener entre 3 y 100 caracteres."
+                    msg: "El nombre del producto debe tener entre 3 y 200 caracteres."
                 });
             }
             producto.name = nombreTrim;
+        }
+
+        if (brand !== undefined) {
+            if (brand.length <= 1 || brand.length > 50){
+                return res.status(400).json({
+                    msg:"La marca del producto debe tener entre 1 y 50 caracteres"
+                })
+            }
+            producto.brand = brand
+        }
+
+        if (description !== undefined) {
+            if (description.length < 20){
+                return res.status(400).json({
+                    msg:"La description del producto debe tener un minimo 20 caracteres"
+                })
+            }
+            producto.description = description
         }
 
         if (price !== undefined && price !== "") {

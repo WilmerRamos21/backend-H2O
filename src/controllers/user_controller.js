@@ -208,7 +208,7 @@ export const nuevoPassword = async (req, res) => {
 
         // Validar la longitud y complejidad de la contraseña
         const passwordRegex = /^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()-+])[A-Za-z\d!@#$%^&*()-+]{8,}$/;
-        if (!passwordRegex.test(password) || !passwordRegex.text(confirmPassword)) {
+        if (!passwordRegex.test(password) || !passwordRegex.test(confirmPassword)) {
             return res.status(400).json({ msg: 'La contraseña debe tener al menos 8 caracteres, incluyendo al menos una letra mayúscula, un carácter especial y un número.' });
         }
         
