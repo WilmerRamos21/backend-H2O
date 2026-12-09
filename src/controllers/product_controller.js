@@ -135,7 +135,7 @@ export const listarProductos = async(req, res) => {
         const {name, category, maxPrice, minPrice, page, limit} = req.query;
 
         const pageNumber = parseInt(page) || 1;
-        const limitNum = parseInt(limit) || 16;
+        const limitNum = parseInt(limit) || 12;
         const skip = (pageNumber - 1) * limitNum;
 
         let filtro = { status: true };
@@ -147,7 +147,11 @@ export const listarProductos = async(req, res) => {
             };
         }
 
-        if (category) {
+        if (
+            category && 
+            category !== "undefined" &&
+            category !== "null"
+        ) {
             filtro.category = category;
         }
 
