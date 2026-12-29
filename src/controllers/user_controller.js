@@ -349,71 +349,77 @@ export const actualizarPerfil = async (req, res) => {
 };
 
 export const actualizarEmail = async (req, res) => {
-    try{
-        // 1. obtener los datos del body
-        let {passwordActual, nuevoEmail} = req.body
-
-
-        if (typeof passwordActual !== "string" || typeof nuevoEmail !== "string"){
+    try {
+        // 1. Obtener los datos del body
+        let { passwordActual, nuevoEmail } = req.body;
+        // 2. Validar los campos
+        if (
+            typeof passwordActual !== "string" ||
+            typeof nuevoEmail !== "string" ||
+            !passwordActual.trim() ||
+            !nuevoEmail.trim()
+        ) {
             return res.status(400).json({
                 msg: "Todos los campos son obligatorios y deben ser texto válido"
-            })
-        }
-
-        if (!passwordActual || !nuevoEmail){
-            return res.send(400).json({msg: "Todos los campos son obligatorios"})
-        }
-
-
-
-        const userBDD = await User.findById(req.user._id);
-        if (!userBDD) return res.status(404).json({ msg: 'Usuario no encontrado' });
-
-        // Validar la contraseña actual por seguridad
-        const verificarPassword = await userBDD.matchPassword(passwordActual)
-        if (!verificarPassword){
-            return res.send(400).json({msg: "Contraseña actual incorrecta"})
-        }
-
-        // Normalizar el correo electrónico
-        nuevoEmail = nuevoEmail.toLowerCase().trim();
-
-        // 1. Validar sintaxis básica
-        if (!validator.isEmail(nuevoEmail)) {
-            return res.status(400).json({
-                msg: 'El formato del correo no es válido'
             });
         }
-
+        // 3. Buscar al usuario
+        const userBDD = await User.findById(req.user._id);
+        if (!userBDD) {
+            return res.status(404).json({
+                msg: "Usuario no encontrado"
+            });
+        }
+        // 4. Verificar la contraseña actual
+        const verificarPassword = await userBDD.matchPassword(passwordActual);
+        if (!verificarPassword) {
+            return res.status(400).json({
+                msg: "Contraseña actual incorrecta"
+            });
+        }
+        // 5. Normalizar el correo
+        nuevoEmail = nuevoEmail.toLowerCase().trim();
+        // 6. Validar formato del correo
+        if (!validator.isEmail(nuevoEmail)) {
+            return res.status(400).json({
+                msg: "El formato del correo no es válido"
+            });
+        }
+        // 7. Validar dominios permitidos
         const dominio = nuevoEmail.split('@')[1];
 
         if (!DOMINIOS_PERMITIDOS.has(dominio)) {
             return res.status(400).json({
-                msg: 'Solo se permiten correos de Gmail, Outlook o EPN.'
+                msg: "Solo se permiten correos de Gmail, Outlook o EPN."
             });
         }
-
-        // Validacion de que el correo no este siendo utilizado por otro usuario
-        const emailExistente = await User.findOne({email: nuevoEmail})
-        if (emailExistente){
-            return res.send(400).json({msg:"El correo ingresado ya esta en uso."})
+        // 8. Verificar que el correo no pertenezca a otro usuario
+        const emailExistente = await User.findOne({
+            email: nuevoEmail,
+            _id: { $ne: req.user._id }
+        });
+        if (emailExistente) {
+            return res.status(400).json({
+                msg: "El correo ingresado ya está en uso."
+            });
         }
-
-        // Actualizar el correo
-        userBDD.email = nuevoEmail
-
+        // 9. Actualizar el correo
+        userBDD.email = nuevoEmail;
         await userBDD.save();
-
-        res.status(200).json({
-            msg: 'Correo electrónico actualizado correctamente',
+        
+        return res.status(200).json({
+            msg: "Correo electrónico actualizado correctamente",
             email: userBDD.email
         });
 
-    }catch(error){
+    } catch (error) {
         console.error(error);
-        res.status(500).json({ msg: `❌ Error en el servidor: - ${error}` });
+
+        return res.status(500).json({
+            msg: `Error en el servidor: ${error.message}`
+        });
     }
-}
+};
 
 export const actualizarPassword = async (req, res) => {
     try {
