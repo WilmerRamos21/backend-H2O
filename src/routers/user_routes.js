@@ -48,8 +48,8 @@ router.put('/direcciones/:id', verificarTokenJWT, borrarDireccion)
 router.get('/listar-usuarios', verificarTokenJWT, authorizeRoles("ADMIN"), listarUsuarios);
 router.get('/obtener-usuario/:id', verificarTokenJWT, authorizeRoles("ADMIN"), obtenerUsuarioPorId);
 router.post('/crear-empleado', verificarTokenJWT, authorizeRoles("ADMIN"), crearEmpleado);
-router.put('/:id/role', verificarTokenJWT, authorizeRoles("ADMIN"), cambiarRol);
-router.put('/:id/estado', verificarTokenJWT, authorizeRoles("ADMIN"), cambiarEstado);
+router.put('/role/:id', verificarTokenJWT, authorizeRoles("ADMIN"), cambiarRol);
+router.put('/cambiar-estado/:id', verificarTokenJWT, authorizeRoles("ADMIN"), cambiarEstado);
 
 
 
