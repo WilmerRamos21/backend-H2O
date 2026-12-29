@@ -29,15 +29,15 @@ router.post('/registro', registro);
 router.get('/confirmar/:token', confirmarEmail);
 router.post('/login', login);
 
-router.post('/recuperarpassword', recuperarPassword);
-router.get('/recuperarpassword/:token', comprobarTokenPassword);
-router.post('/nuevopassword/:token', nuevoPassword);
+router.post('/recuperar-password', recuperarPassword);
+router.get('/recuperar-password/:token', comprobarTokenPassword);
+router.post('/nuevo-password/:token', nuevoPassword);
 
 // 🔐 Privadas (cualquier usuario autenticado)
 router.get('/perfil', verificarTokenJWT, perfil);
-router.put('/actualizarperfil', verificarTokenJWT, actualizarPerfil);
-router.put('/actualizarpassword', verificarTokenJWT, actualizarPassword);
-router.put('/actualizarcorreo', verificarTokenJWT, actualizarEmail)
+router.put('/actualizar-perfil', verificarTokenJWT, actualizarPerfil);
+router.put('/actualizar-password', verificarTokenJWT, actualizarPassword);
+router.put('/actualizar-correo', verificarTokenJWT, actualizarEmail)
 
 // Rutas para direcciones
 router.post('/direcciones', verificarTokenJWT, agregarDireccion)
@@ -45,9 +45,9 @@ router.put('/direcciones/:id', verificarTokenJWT, borrarDireccion)
 
 
 // 🔐 Privadas (solo admin)
-router.get('/listarusuarios', verificarTokenJWT, authorizeRoles("ADMIN"), listarUsuarios);
-router.get('/obtenerusuario/:id', verificarTokenJWT, authorizeRoles("ADMIN"), obtenerUsuarioPorId);
-router.post('/crearempleado', verificarTokenJWT, authorizeRoles("ADMIN"), crearEmpleado);
+router.get('/listar-usuarios', verificarTokenJWT, authorizeRoles("ADMIN"), listarUsuarios);
+router.get('/obtener-usuario/:id', verificarTokenJWT, authorizeRoles("ADMIN"), obtenerUsuarioPorId);
+router.post('/crear-empleado', verificarTokenJWT, authorizeRoles("ADMIN"), crearEmpleado);
 router.put('/:id/role', verificarTokenJWT, authorizeRoles("ADMIN"), cambiarRol);
 router.put('/:id/estado', verificarTokenJWT, authorizeRoles("ADMIN"), cambiarEstado);
 

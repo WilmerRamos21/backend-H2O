@@ -12,9 +12,9 @@ import {
 const router = Router();
 
 router.post('/carrito', verificarTokenJWT, agregarAlCarrito)
-router.get('/contenidocarrito', verificarTokenJWT, verCarrito)
+router.get('/contenido-carrito', verificarTokenJWT, verCarrito)
 router.delete('/carrito/:productId', verificarTokenJWT, eliminarProductoCarrito)
-router.put('/cantidadcarrito/:productId', verificarTokenJWT, actualizarCantidadCarrito)
-router.delete('/carritovacio', verificarTokenJWT, vaciarCarrito)
+router.put('/cantidad-carrito/:productId', verificarTokenJWT, actualizarCantidadCarrito)
+router.delete('/carrito-vacio', verificarTokenJWT, vaciarCarrito)
 
 export default router;
