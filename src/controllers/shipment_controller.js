@@ -1,4 +1,5 @@
 import Order from '../models/Order.js'
+import User from '../models/User.js'
 
 export const actualizarEstadoEnvio = async(req, res) => {
     try{
@@ -60,7 +61,7 @@ export const actualizarEstadoEnvio = async(req, res) => {
 
     }catch(error){
         res.status(500).json({
-            msg: `Error en el servidor ${error.messsage}`
+            msg: `Error en el servidor ${error.message}`
         })
     }
 }
@@ -69,14 +70,13 @@ export const buscarOrdenes = async(req, res) => {
     try{
         const {orderNumber, customer, status} = req.query;
 
-        const filters = {
-            
-            // Buscar por numero de pedido
-            if (orderNumber){
-                filters.orderNumber = {
-                    $regex: orderNumber,
-                    $options: 'i'
-                }
+        const filters = {}
+
+        // Buscar por numero de pedido
+        if (orderNumber){
+            filters.orderNumber = {
+                $regex: orderNumber,
+                $options: 'i'
             }
         }
 
@@ -89,7 +89,7 @@ export const buscarOrdenes = async(req, res) => {
 
         if (customer){
 
-            const users = await users.find({
+            const users = await User.find({
                 $or: [
                     {name: {$regex: customer, $options: 'i'}},
                     {lastname: {$regex: customer, $options: 'i'}},
